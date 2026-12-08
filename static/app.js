@@ -57,23 +57,43 @@ async function refreshLabStatus() {
 
 resetBtn.addEventListener("click", async () => {
   await fetch("/api/reset-lab", { method: "POST" });
+  // Clear the "stolen" order from view so the demo starts fresh.
+  orderResult.innerHTML = "";
+  document.getElementById("orderIdInput").value = "";
   refreshLabStatus();
 });
 
 function renderOrder(container, order) {
-  container.innerHTML = `
-    <div class="order-box">
-      <div><strong>Order ID:</strong> ${order.id}</div>
-      <div><strong>Item:</strong> ${order.item}</div>
-      <div><strong>Amount:</strong> ${order.amount}</div>
-      <div><strong>Shipping address:</strong> ${order.address}</div>
-      <div><strong>Owner (internal user ID):</strong> ${order.owner_id}</div>
-    </div>
-  `;
+  container.innerHTML = "";
+  const box = document.createElement("div");
+  box.className = "order-box";
+
+  const rows = [
+    ["Order ID", order.id],
+    ["Item", order.item],
+    ["Amount", order.amount],
+    ["Shipping address", order.address],
+    ["Owner (internal user ID)", order.owner_id],
+  ];
+
+  rows.forEach(([label, value]) => {
+    const row = document.createElement("div");
+    const strong = document.createElement("strong");
+    strong.textContent = label + ": ";
+    row.appendChild(strong);
+    row.appendChild(document.createTextNode(String(value)));
+    box.appendChild(row);
+  });
+
+  container.appendChild(box);
 }
 
 function renderError(container, message, status) {
-  container.innerHTML = `<div class="error">(${status}) ${message}</div>`;
+  container.innerHTML = "";
+  const div = document.createElement("div");
+  div.className = "error";
+  div.textContent = `(${status}) ${message}`;
+  container.appendChild(div);
 }
 
 document.getElementById("loginBtn").addEventListener("click", async () => {
@@ -117,7 +137,17 @@ document.getElementById("loginBtn").addEventListener("click", async () => {
   }
 });
 
+// Enter key in the password field submits the login form.
+document.getElementById("password").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") document.getElementById("loginBtn").click();
+});
+
 document.getElementById("lookupBtn").addEventListener("click", async () => {
+  if (!authToken) {
+    renderError(orderResult, "Please log in first.", "-");
+    return;
+  }
+
   const orderId = document.getElementById("orderIdInput").value.trim();
   if (!orderId) return;
 
