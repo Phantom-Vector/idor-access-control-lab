@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Mini-Shop Lab (API edition)</title>
+<style>
+  body { font-family: Arial, sans-serif; background:#f4f6f8; margin:0; padding:0; }
+  .topbar { background:#1f2a44; color:#fff; padding:14px 24px; display:flex; justify-content:space-between; align-items:center; }
+  .topbar button { background:none; border:1px solid #fff; color:#fff; padding:4px 10px; border-radius:4px; cursor:pointer; }
+  .container { max-width:640px; margin:40px auto; background:#fff; padding:28px 32px; border-radius:8px; box-shadow:0 1px 4px rgba(0,0,0,0.1); }
+  h1 { font-size:20px; margin-top:0; }
+  label { display:block; margin:12px 0 4px; font-size:14px; color:#333; }
+  input[type=text], input[type=password] { width:100%; padding:8px; box-sizing:border-box; border:1px solid #ccc; border-radius:4px; }
+  button.primary { margin-top:18px; padding:9px 18px; background:#1f2a44; color:#fff; border:none; border-radius:4px; cursor:pointer; }
+  .error { color:#b00020; margin-top:10px; font-size:14px; }
+  .order-box { border:1px solid #ddd; border-radius:6px; padding:16px; margin-top:16px; background:#fafbfc; }
+  .order-box div { margin-bottom:6px; font-size:14px; }
+  .badge { display:inline-block; padding:2px 8px; border-radius:4px; font-size:12px; margin-left:8px; }
+  .badge-vuln { background:#ffe0e0; color:#b00020; }
+  .badge-fixed { background:#e1f6e5; color:#1a7a34; }
+  .hint { font-size:13px; color:#666; margin-top:18px; }
+  .lookup { margin-top:20px; display:flex; gap:8px; }
+  .lookup input { flex:1; }
+  .lookup button { padding:8px 14px; border:1px solid #1f2a44; background:#fff; color:#1f2a44; border-radius:4px; cursor:pointer; }
+  .hidden { display:none; }
+  code { background:#eee; padding:2px 5px; border-radius:3px; }
+
+  /* Lab banner, PortSwigger Web Security Academy style */
+  .lab-banner { background:#2d2d2d; color:#fff; padding:18px 24px; }
+  .lab-banner-top { display:flex; justify-content:space-between; align-items:center; max-width:780px; margin:0 auto; }
+  .lab-tag { display:inline-block; background:#ff6633; color:#fff; font-size:11px; font-weight:bold; padding:2px 8px; border-radius:3px; letter-spacing:0.5px; margin-right:10px; }
+  .lab-title { font-size:17px; font-weight:bold; }
+  .lab-desc { max-width:780px; margin:10px auto 0; font-size:13px; color:#ccc; line-height:1.5; }
+  .lab-status { padding:5px 14px; border-radius:4px; font-size:12px; font-weight:bold; white-space:nowrap; }
+  .lab-status.unsolved { background:#555; color:#eee; }
+  .lab-status.solved { background:#2e7d32; color:#fff; }
+  .solved-banner { max-width:640px; margin:20px auto 0; background:#e1f6e5; border:1px solid #2e7d32; color:#1a4d20; padding:14px 18px; border-radius:6px; font-size:14px; }
+  .reset-link { background:none; border:none; color:#9ad0ff; text-decoration:underline; cursor:pointer; font-size:12px; padding:0; }
+</style>
+</head>
+<body>
+
+  <div class="lab-banner">
+    <div class="lab-banner-top">
+      <div>
+        <span class="lab-tag" id="labCategory">ACCESS CONTROL</span>
+        <span class="lab-title" id="labTitle">Loading lab...</span>
+      </div>
+      <span class="lab-status unsolved" id="labStatus">NOT SOLVED</span>
+    </div>
+    <div class="lab-desc" id="labDescription"></div>
+  </div>
+
+  <div class="topbar">
+    <strong>Mini-Shop Lab <span id="modeBadge"></span></strong>
+    <button id="logoutBtn" class="hidden">Logout</button>
+  </div>
+
+  <div id="solvedBanner" class="solved-banner hidden">
+    🎉 <strong>Congratulations, you solved the lab!</strong>
+    You accessed another user's order without their credentials, confirming
+    the broken access control vulnerability.
+    <div style="margin-top:8px;">
+      <button class="reset-link" id="resetBtn">Reset lab state</button>
+    </div>
+  </div>
+
+  <div class="container">
+
+    <div id="loginView">
+      <h1>Log in</h1>
+      <label for="username">Username</label>
+      <input type="text" id="username" autocomplete="off">
+      <label for="password">Password</label>
+      <input type="password" id="password">
+      <button class="primary" id="loginBtn">Log in</button>
+      <div id="loginError" class="error"></div>
+      <div class="hint">
+        Lab accounts: <code>tester1 / Password123!</code> and <code>tester2 / Password456!</code>
+      </div>
+    </div>
+
+    <div id="dashboardView" class="hidden">
+      <h1>Welcome, <span id="welcomeUser"></span></h1>
+      <div id="myOrderBox"></div>
+
+      <div class="lookup">
+        <input type="text" id="orderIdInput" placeholder="Order ID, e.g. 1 or 2">
+        <button id="lookupBtn">View order</button>
+      </div>
+      <div id="orderResult"></div>
+
+      <p class="hint">
+        This calls <code>GET /api/orders/&lt;id&gt;</code> using your current token.
+        Try your own order ID, then try the other tester's ID.
+      </p>
+    </div>
+
+  </div>
+
+<script src="app.js"></script>
+</body>
+</html>
