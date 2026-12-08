@@ -6,6 +6,21 @@
 > `/api/Users/{id}` endpoints, then isolated and reproduced in this
 > purpose-built lab app. See [README.md](README.md) for how to run it.
 
+> ⚠️ **This application is deliberately vulnerable by design.** It is a
+> teaching lab, not a production service. `VULN_MODE = True` is the
+> intentional default; the hardcoded JWT secret and unauthenticated
+> `/api/reset-lab` endpoint are also intentional properties of the lab.
+> Do not deploy this application anywhere reachable from a network you
+> do not control.
+
+| | |
+|---|---|
+| **Finding ID** | F-01 |
+| **CWE** | CWE-639 — Authorization Bypass Through User-Controlled Key |
+| **OWASP Top 10** | A01:2021 — Broken Access Control |
+| **Severity** | Medium–High |
+| **Status** | Confirmed, remediated (`VULN_MODE = False`) |
+
 ## Hypothesis
 
 The order-lookup endpoint (`GET /api/orders/<id>`) authenticates the
@@ -26,9 +41,9 @@ any other user's private order data by changing the ID in the URL.
 5. **Control test:** sent the same request with the `Authorization`
    header removed entirely, to confirm authentication is otherwise
    enforced on this endpoint.
-6. **Control test:** set `VULN_MODE = False` in the server configuration
-   and resent the identical request, to confirm a server-side ownership
-   check would correctly block it.
+6. **Post-fix verification:** set `VULN_MODE = False` in the server
+   configuration and resent the identical request, to confirm a
+   server-side ownership check would correctly block it.
 
 ## Observation
 
@@ -38,7 +53,7 @@ any other user's private order data by changing the ID in the URL.
 | **Exploit** | `GET /api/orders/2` with tester1's token | `200 OK` — returned **tester2's** order: item "Mechanical Keyboard", amount NGN 42,000, address "7 Private Close, Enugu", `owner_id: 2` |
 | Reproduction | Same request, repeated after a fresh login | `200 OK` — identical result |
 | Control: no token | `GET /api/orders/2`, no `Authorization` header | `401 Unauthorized` — "Missing or malformed Authorization header" |
-| Control: fix applied | Same exploit request, with `VULN_MODE = False` | `403 Forbidden` — "Forbidden: you do not own this order" |
+| Post-fix verification | Same exploit request, with `VULN_MODE = False` | `403 Forbidden` — "Forbidden: you do not own this order" |
 
 The application correctly requires *some* valid token to reach the
 endpoint, but never checks that the token's user matches the order's
@@ -46,11 +61,15 @@ owner.
 
 ## Verdict
 
-**Confirmed finding.** Reproduced twice, with before/after evidence
-showing the vulnerable and fixed states behave differently in exactly
-the way the hypothesis predicted.
+**Confirmed finding.** Re-confirmed once more after a fresh login, with
+before/after evidence showing the vulnerable and fixed states behave
+differently in exactly the way the hypothesis predicted.
 
 ## Evidence
+
+**Before — tester1's own dashboard (`ui-dashboard-tester1.png`):**
+
+![tester1 dashboard](evidence/ui-dashboard-tester1.png)
 
 **Exploit — tester1's token reads tester2's order (`200 OK`):**
 
@@ -60,7 +79,7 @@ the way the hypothesis predicted.
 
 ![No token, 401 Unauthorized](evidence/burp-no-token-401.png)
 
-**Control — after the fix, cross-user request correctly blocked (`403`):**
+**Post-fix verification — cross-user request correctly blocked (`403`):**
 
 ![Fixed mode, 403 Forbidden](evidence/burp-fixed-403.png)
 
@@ -70,14 +89,14 @@ indicator confirming the exploit:**
 ![UI exploit result](evidence/ui-idor-result.png)
 ![Solved banner](evidence/ui-solved-banner.png)
 
-Code reference: `app.py`, `get_order()` function.
+Code reference: [`app.py`, `get_order()`](https://github.com/Phantom-Vector/idor-access-control-lab/blob/7a0234c54678ff35b4bce2c26d9a9ffbe7fa87e7/app.py)
 
 ## Impact
 
-- **Confidentiality:** broken. Any authenticated user can read any other
-  user's private order data (purchased item, amount, shipping address)
-  by guessing or incrementing a sequential order ID. No special tooling
-  or elevated privilege is required.
+- **Confidentiality:** fully compromised. Any authenticated user can read
+  any other user's private order data (purchased item, amount, shipping
+  address) by guessing or incrementing a sequential order ID. No special
+  tooling or elevated privilege is required.
 - **Integrity / Availability:** not affected by this specific finding —
   the endpoint is read-only (`GET`), so no data can be modified or
   deleted through it.
@@ -109,17 +128,3 @@ authenticated user before returning any data:
 ```python
 if order["owner_id"] != request.user["id"]:
     return jsonify({"error": "Forbidden: you do not own this order"}), 403
-```
-
-Already implemented and verified in this app's `VULN_MODE = False`
-configuration — see `app.py`.
-
-### Broader recommendations
-
-- Apply the same ownership check pattern to every endpoint that accepts
-  a resource ID — a general code-review rule, not a one-off patch.
-- Consider non-sequential, non-guessable identifiers (UUIDs) as defense
-  in depth, so even a missing check is harder to exploit by simple
-  enumeration.
-- Add logging/alerting for repeated `403` responses on ID-based
-  endpoints, which can indicate active enumeration attempts.
