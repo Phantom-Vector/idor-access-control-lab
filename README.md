@@ -31,7 +31,7 @@ real single-page app would.
 ## Run it
 ```
 git clone <your-repo-url>
-cd vuln-lab-api
+cd idor-access-control-lab
 pip install -r requirements.txt
 python3 app.py
 ```
