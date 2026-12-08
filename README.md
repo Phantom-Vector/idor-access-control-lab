@@ -30,7 +30,7 @@ real single-page app would.
 
 ## Run it
 ```
-git clone <your-repo-url>
+git clone https://github.com/Phantom-Vector/idor-access-control-lab
 cd idor-access-control-lab
 pip install -r requirements.txt
 python3 app.py
