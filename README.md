@@ -8,8 +8,7 @@
 
 A small web app built for the Tech4Youth capstone, with a **separate
 backend API and JavaScript frontend**, to demonstrate an IDOR (Insecure
-Direct Object Reference) vulnerability — the same class of flaw found
-earlier while testing OWASP Juice Shop's `/rest/basket/{id}` and
+Direct Object Reference) vulnerability — the same class of flaw found  while testing OWASP Juice Shop's `/rest/basket/{id}` and
 `/api/Users/{id}` endpoints. Full findings writeup: [FINDINGS.md](FINDINGS.md).
 
 ## Architecture
@@ -17,7 +16,7 @@ earlier while testing OWASP Juice Shop's `/rest/basket/{id}` and
 | Layer | File(s) | Role |
 |---|---|---|
 | **Backend** | `app.py` | A Flask REST API. Handles login, issues JSON Web Tokens (JWT), and serves order data as JSON. This is where the vulnerability and the fix live. |
-| **Frontend** | `static/index.html`, `static/app.js` | A plain HTML + JavaScript page. Calls the backend using `fetch()`, stores the JWT in a JavaScript variable, and renders the UI — the same pattern Juice Shop's own frontend uses against its REST API. |
+| **Frontend** | `static/index.html`, `static/app.js` | A plain HTML + JavaScript page. Calls the backend using `fetch()`, stores the JWT in a JavaScript variable, and renders the UI. |
 
 The frontend is served by the same Flask process (from the `static/`
 folder) so everything runs on one port with no CORS configuration
@@ -64,10 +63,9 @@ Each account owns exactly one order (tester1 → order 1, tester2 → order 2).
 Auth works the same way as Juice Shop: the frontend sends
 `Authorization: Bearer <token>` on every request to a protected endpoint.
 
-## Lab banner (PortSwigger Web Security Academy style)
+## Lab banner
 
-The homepage shows a lab banner at the top, the same pattern used by
-PortSwigger's Web Security Academy labs:
+The homepage shows a lab banner at the top:
 
 - **Category tag and title:** "ACCESS CONTROL" / "Broken Access Control:
   IDOR in order lookup"
@@ -79,8 +77,7 @@ just assumed by the frontend, so it only flips when the vulnerability is
 genuinely exploited: an authenticated user successfully reads an order
 they do not own. Viewing your own order never solves it. A green
 "Congratulations, you solved the lab!" banner appears once solved, with a
-**Reset lab state** link so you can re-demonstrate it (e.g. in front of
-your tutor) without restarting the server.
+**Reset lab state** link so you can re-demonstrate it  without restarting the server.
 
 ## Demonstrating the vulnerability (through the UI)
 
@@ -100,10 +97,7 @@ your tutor) without restarting the server.
    tester1, the order-ID box with `2` entered, the result showing
    tester2's data, and the banner in SOLVED state.
 
-## Demonstrating it with Burp Suite (optional, closer to your Juice Shop work)
-
-Since this is a REST API with Bearer-token auth, you can test it exactly
-the way you tested Juice Shop:
+## Demonstrating it with Burp Suite
 
 1. Proxy your browser through Burp and log in as tester1.
 2. Find `GET /api/my-order` in Proxy > HTTP history, right-click → Send
@@ -175,12 +169,10 @@ default back to its vulnerable state for re-demonstration.
 
 ## Notes
 
-- JWTs here are signed with `HS256` and a hardcoded secret key — fine for
-  a local lab, never for production.
+- JWTs here are signed with `HS256` and a hardcoded secret key
 - The token intentionally carries only `sub` (user ID), `username`,
-  `iat`, and `exp` — a smaller, safer payload than the one you found in
-  Juice Shop, which included the password hash. Worth mentioning in your
-  report as a point of comparison.
+  `iat`, and `exp` — a smaller, safer payload than the one found in
+  Juice Shop, which included the password hash.
 - The frontend stores the token in a JavaScript variable (not
   `localStorage`), so it disappears on refresh. That's deliberate, to
   keep the demo simple — not a vulnerability by itself.
@@ -197,10 +189,3 @@ version side by side made the difference between authentication
 access this specific thing?") concrete in a way that reading about it
 never did.
 
-I also hit a real compatibility bug while building it: the JWT library
-rejected a token with a non-string `sub` claim on one Python/PyJWT
-version combination but not another, which initially looked like the
-access-control logic itself was broken. Tracing it back to the JWT
-library's claim-type validation, rather than my authorization code, was
-a useful reminder to isolate exactly which layer is failing before
-assuming the security logic is at fault.
