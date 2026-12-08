@@ -5,7 +5,7 @@ A small Flask REST API, paired with a separate JavaScript frontend, built
 for a cybersecurity capstone project. It demonstrates the same class of
 vulnerability found while testing OWASP Juice Shop: a Broken Access
 Control / IDOR (Insecure Direct Object Reference) issue, using JWT-based
-authentication just like Juice Shop does.
+authentication.
 
 Architecture:
   - This file (app.py) is the BACKEND: a JSON REST API. It also serves the
@@ -18,10 +18,11 @@ Architecture:
 
 VULN_MODE controls the behaviour:
   VULN_MODE = True   -> GET /api/orders/<id> is vulnerable (no ownership check)
-  VULN_MODE = True  -> GET /api/orders/<id> is fixed (ownership check applied)
+  VULN_MODE = False  -> GET /api/orders/<id> is fixed (ownership check applied)
 """
 
 import datetime
+import threading
 from functools import wraps
 
 import jwt
@@ -39,17 +40,18 @@ JWT_EXPIRY_MINUTES = 60
 
 # ---------------------------------------------------------------------------
 # Toggle this to switch between vulnerable and fixed behaviour
+# (Edit the file and restart; there is no runtime toggle by design.)
 # ---------------------------------------------------------------------------
 VULN_MODE = True
 
 # ---------------------------------------------------------------------------
-# Lab metadata and solved-state (PortSwigger Web Security Academy style)
-#
-# PortSwigger labs state an exact goal and flip a "Solved" indicator only
+# Lab metadata and solved-state
 # when that goal is genuinely achieved through the vulnerability, not just
 # when the page loads. SOLVED is tracked server-side, since the server is
 # the only party that can honestly confirm the exploit happened.
 # ---------------------------------------------------------------------------
+_solved_lock = threading.Lock()
+
 LAB_TITLE = "Broken Access Control: IDOR in order lookup"
 LAB_CATEGORY = "Access Control"
 LAB_DESCRIPTION = (
@@ -102,11 +104,12 @@ def get_user_by_username(username):
 
 
 def make_token(user):
+    now = datetime.datetime.now(datetime.timezone.utc)
     payload = {
         "sub": str(user["id"]),  # PyJWT requires 'sub' to be a string
         "username": user["username"],
-        "iat": datetime.datetime.now(datetime.timezone.utc),
-        "exp": datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(minutes=JWT_EXPIRY_MINUTES),
+        "iat": now,
+        "exp": now + datetime.timedelta(minutes=JWT_EXPIRY_MINUTES),
     }
     return jwt.encode(payload, app.config["SECRET_KEY"], algorithm=JWT_ALGORITHM)
 
@@ -130,7 +133,15 @@ def require_auth(f):
         except jwt.InvalidTokenError:
             return jsonify({"error": "Invalid token"}), 401
 
-        user = USERS.get(int(payload.get("sub")))  # convert back to int to match USERS keys
+        # int() normalises "1", "01", " 1 " etc. to user id 1. This is
+        # acceptable for the lab (the secret is public anyway) and avoids
+        # crashing on non-integer subjects.
+        try:
+            user_id = int(payload.get("sub"))
+        except (TypeError, ValueError):
+            return jsonify({"error": "Invalid token subject"}), 401
+
+        user = USERS.get(user_id)
         if not user:
             return jsonify({"error": "User not found"}), 401
 
@@ -179,9 +190,12 @@ def me():
 @app.route("/api/my-order", methods=["GET"])
 @require_auth
 def my_order():
-    order = next((o for o in ORDERS.values() if o["owner_id"] == request.user["id"]), None)
-    if not order:
+    owned = [o for o in ORDERS.values() if o["owner_id"] == request.user["id"]]
+    if not owned:
         return jsonify({"error": "No order found"}), 404
+    # Deterministic: always the lowest-id order, so the "your order" panel
+    # stays stable if more orders are added to the lab dataset.
+    order = min(owned, key=lambda o: o["id"])
     return jsonify(order)
 
 
@@ -207,7 +221,8 @@ def get_order(order_id):
     # Lab is "solved" only when the vulnerability was genuinely exploited:
     # an authenticated user successfully read an order they do not own.
     if VULN_MODE and is_cross_user_request:
-        SOLVED = True
+        with _solved_lock:
+            SOLVED = True
 
     return jsonify(order)
 
@@ -221,11 +236,13 @@ def mode():
 @app.route("/api/lab-status", methods=["GET"])
 def lab_status():
     """PortSwigger-style lab banner data: title, goal, and solved state."""
+    with _solved_lock:
+        solved = SOLVED
     return jsonify({
         "title": LAB_TITLE,
         "category": LAB_CATEGORY,
         "description": LAB_DESCRIPTION,
-        "solved": SOLVED,
+        "solved": solved,
     })
 
 
@@ -233,7 +250,8 @@ def lab_status():
 def reset_lab():
     """Resets the solved flag, so you can re-demonstrate the exploit."""
     global SOLVED
-    SOLVED = False
+    with _solved_lock:
+        SOLVED = False
     return jsonify({"solved": SOLVED})
 
 
